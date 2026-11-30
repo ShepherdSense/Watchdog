@@ -1,0 +1,23 @@
+name: Publish Watchdog audio Nov 30
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch staged MP3 and place it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download temp-watchdog-nov30-audio --pattern 'watchdog-2026-11-30.mp3' --dir audio-tmp
+          echo "444a797baf4efa82363c6fd16580e1cb  audio-tmp/watchdog-2026-11-30.mp3" | md5sum -c -
+          mkdir -p audio
+          mv audio-tmp/watchdog-2026-11-30.mp3 audio/watchdog-2026-11-30.mp3
+          git config user.name "ShepherdSense"
+          git config user.email "shepherdsense@users.noreply.github.com"
+          git add audio/watchdog-2026-11-30.mp3
+          git commit -m "Watchdog audio Nov 30 - narration mp3"
+          git push
