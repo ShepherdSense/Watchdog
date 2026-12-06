@@ -1,0 +1,24 @@
+name: Publish Watchdog Dec 6
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish Dec 6 edition
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p /tmp/audio audio
+          gh release download tmp-watchdog-dec06-audio --pattern 'watchdog-2026-12-06.mp3' --dir /tmp/audio
+          echo "89db7874a70df49ee6fc44f6723e87c9  /tmp/audio/watchdog-2026-12-06.mp3" | md5sum -c -
+          mv /tmp/audio/watchdog-2026-12-06.mp3 audio/watchdog-2026-12-06.mp3
+          git mv -f watchdog.html index.html
+          git add audio/watchdog-2026-12-06.mp3 index.html
+          git commit -m "Watchdog Dec 6, 2026 edition"
+          git push
