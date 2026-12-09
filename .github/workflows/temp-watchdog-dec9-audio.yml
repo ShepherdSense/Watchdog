@@ -1,0 +1,28 @@
+name: temp-watchdog-dec9-audio
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  place-audio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download MP3 from temporary release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p audio
+          gh release download temp-watchdog-dec9-audio --pattern watchdog-2026-12-09.mp3 --dir /tmp
+          cp /tmp/watchdog-2026-12-09.mp3 audio/watchdog-2026-12-09.mp3
+          ls -l audio/watchdog-2026-12-09.mp3
+      - name: Commit MP3 to main
+        run: |
+          git config user.name "ShepherdSense"
+          git config user.email "ShepherdSense@users.noreply.github.com"
+          git add audio/watchdog-2026-12-09.mp3
+          git commit -m "Add Watchdog December 9, 2026 narration audio" || echo "Nothing to commit"
+          git push
