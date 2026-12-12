@@ -1,0 +1,19 @@
+name: Publish Watchdog Dec 12
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Move staged files into place
+        run: |
+          mkdir -p audio
+          git mv -f watchdog-2026-12-12.mp3 audio/watchdog-2026-12-12.mp3
+          git mv -f watchdog.html index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m 'Watchdog December 12 2026 edition'
+          git push
