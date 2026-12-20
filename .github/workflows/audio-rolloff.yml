@@ -1,0 +1,122 @@
+name: Watchdog audio roll-off
+
+# Keeps the newest 14 calendar days of narration MP3s in audio/ (served by
+# GitHub Pages) and moves anything older to the permanent "audio-archive"
+# GitHub Release, whose assets do not count against the Pages size limit.
+# A file is removed from audio/ only after the Release copy has been
+# downloaded back and byte-compared against the repo copy. Nothing is
+# deleted outright: archived briefs stay downloadable at
+# https://github.com/ShepherdSense/Watchdog/releases/download/audio-archive/watchdog-YYYY-MM-DD.mp3
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Daily after the morning publish (09:30 EST / 10:30 EDT).
+    - cron: '30 14 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'audio/*.mp3'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: watchdog-audio-rolloff
+  cancel-in-progress: false
+
+jobs:
+  rolloff:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Archive audio older than 14 days to the audio-archive Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_DAYS: '14'
+          ARCHIVE_TAG: audio-archive
+        run: |
+          set -euo pipefail
+
+          # Keep KEEP_DAYS calendar days including today (America/New_York,
+          # matching the publish day). On 2026-12-20 with KEEP_DAYS=14 the
+          # cutoff is 2026-12-07: files dated before the cutoff roll off.
+          cutoff="$(TZ=America/New_York date -d "$((KEEP_DAYS - 1)) days ago" +%F)"
+          echo "Keeping audio dated >= $cutoff on Pages; archiving older."
+
+          shopt -s nullglob
+          old=()
+          for f in audio/watchdog-*.mp3; do
+            base="$(basename "$f")"
+            if [[ "$base" =~ ^watchdog-([0-9]{4}-[0-9]{2}-[0-9]{2})\.mp3$ ]]; then
+              d="${BASH_REMATCH[1]}"
+              if [[ "$d" < "$cutoff" ]]; then
+                old+=("$f")
+              fi
+            else
+              echo "Skipping unrecognized audio filename: $f"
+            fi
+          done
+
+          if [ "${#old[@]}" -eq 0 ]; then
+            echo "Nothing to roll off."
+            exit 0
+          fi
+          printf 'Rolling off %d file(s):\n' "${#old[@]}"
+          printf '  %s\n' "${old[@]}"
+
+          if ! gh release view "$ARCHIVE_TAG" >/dev/null 2>&1; then
+            gh release create "$ARCHIVE_TAG" \
+              --title 'Watchdog audio archive' \
+              --notes 'Watchdog daily-brief narration older than 14 days. Newer briefs live on the Watchdog page; archived briefs stay downloadable here as watchdog-YYYY-MM-DD.mp3.' \
+              --latest=false
+          fi
+
+          gh release view "$ARCHIVE_TAG" --json assets \
+            --jq '.assets[] | [.name, (.size | tostring)] | @tsv' > /tmp/archive-assets.tsv
+
+          verify_dir="$(mktemp -d)"
+          for f in "${old[@]}"; do
+            name="$(basename "$f")"
+            local_size="$(stat -c %s "$f")"
+            existing_size="$(awk -F '\t' -v n="$name" '$1 == n {print $2}' /tmp/archive-assets.tsv)"
+
+            if [ -z "$existing_size" ]; then
+              echo "Uploading $name ($local_size bytes) to $ARCHIVE_TAG"
+              gh release upload "$ARCHIVE_TAG" "$f"
+            elif [ "$existing_size" != "$local_size" ]; then
+              echo "ERROR: $name already in $ARCHIVE_TAG with size $existing_size, repo copy is $local_size. Refusing to overwrite or remove either copy." >&2
+              exit 1
+            else
+              echo "$name already archived ($local_size bytes); verifying."
+            fi
+
+            # Byte-compare the archived copy before the Pages copy is removed.
+            gh release download "$ARCHIVE_TAG" --pattern "$name" --dir "$verify_dir" --clobber
+            if ! cmp -s "$f" "$verify_dir/$name"; then
+              echo "ERROR: archived $name does not byte-match the repo copy. Keeping the repo copy." >&2
+              exit 1
+            fi
+            rm -f "$verify_dir/$name"
+            echo "Verified archived copy of $name."
+          done
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git rm -q -- "${old[@]}"
+          git commit -q -m "Watchdog audio roll-off - archive pre-$cutoff narration to Release"
+
+          # A publish may have landed while archiving; rebase and retry.
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              echo "Roll-off pushed."
+              exit 0
+            fi
+            echo "Push attempt $attempt failed; rebasing on origin/main."
+            git pull --rebase origin main
+          done
+          echo "ERROR: could not push roll-off commit after 3 attempts." >&2
+          exit 1
