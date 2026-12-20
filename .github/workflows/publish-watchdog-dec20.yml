@@ -1,0 +1,17 @@
+name: publish-watchdog-dec20
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish uploaded edition
+        run: |
+          ls -lh watchdog.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git mv -f watchdog.html index.html
+          git commit -m "Watchdog December 20, 2026 edition"
+          git push
