@@ -1,0 +1,22 @@
+name: Publish Watchdog Dec 23 audio
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch narration from temp release and commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p audio
+          gh release download temp-watchdog-dec23-audio --pattern 'watchdog-2026-12-23.mp3' --dir audio --clobber
+          echo '243c249fbb14b43916a0e221c00e1369  audio/watchdog-2026-12-23.mp3' | md5sum -c -
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add audio/watchdog-2026-12-23.mp3
+          git commit -m 'Watchdog audio Dec 23 - narration mp3'
+          git push
