@@ -1,0 +1,23 @@
+name: temp-audio-2026-12-30
+"on":
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and commit MP3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download temp-audio-2026-12-30 --pattern watchdog-2026-12-30.mp3 --dir /tmp/dl
+          mkdir -p audio
+          mv /tmp/dl/watchdog-2026-12-30.mp3 audio/watchdog-2026-12-30.mp3
+          ls -l audio/watchdog-2026-12-30.mp3
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add audio/watchdog-2026-12-30.mp3
+          git commit -m "Add watchdog-2026-12-30.mp3"
+          git push
