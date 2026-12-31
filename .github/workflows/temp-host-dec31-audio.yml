@@ -1,0 +1,25 @@
+name: temp-host-dec31-audio
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download MP3 from temp release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p audio
+          gh release download temp-watchdog-dec31-audio --pattern 'watchdog-2026-12-31.mp3' --dir audio --clobber
+          ls -l audio/watchdog-2026-12-31.mp3
+          md5sum audio/watchdog-2026-12-31.mp3
+          test "$(md5sum audio/watchdog-2026-12-31.mp3 | cut -d' ' -f1)" = "b8560a886ae03cdc8d9387c83ab6f59b"
+      - name: Commit MP3
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add audio/watchdog-2026-12-31.mp3
+          git commit -m 'Host Watchdog December 31 2026 audio'
+          git push
