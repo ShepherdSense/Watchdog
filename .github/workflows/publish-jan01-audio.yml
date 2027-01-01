@@ -1,0 +1,28 @@
+name: publish-jan01-audio
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download audio asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download temp-watchdog-jan01-audio --pattern watchdog-2027-01-01.mp3 --dir audio
+      - name: Verify size and md5
+        run: |
+          size=$(stat -c%s audio/watchdog-2027-01-01.mp3)
+          echo "size=$size"
+          test "$size" = "26528331"
+          echo "44ac2b26ff1dbd86644552084093fa7d  audio/watchdog-2027-01-01.mp3" | md5sum -c -
+      - name: Commit audio to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio/watchdog-2027-01-01.mp3
+          git commit -m 'Watchdog Jan 1 2027 audio'
+          git push
