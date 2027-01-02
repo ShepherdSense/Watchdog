@@ -1,0 +1,23 @@
+name: temp-watchdog-jan2-audio
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and commit audio
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download temp-watchdog-jan2-audio --pattern 'watchdog-2027-01-02.mp3' --dir /tmp/audio-asset
+          echo '3240f65a728e82ceb737d4c493411b67  /tmp/audio-asset/watchdog-2027-01-02.mp3' | md5sum -c -
+          mkdir -p audio
+          cp /tmp/audio-asset/watchdog-2027-01-02.mp3 audio/watchdog-2027-01-02.mp3
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add audio/watchdog-2027-01-02.mp3
+          git commit -m 'Watchdog January 2 2027 audio'
+          git push
